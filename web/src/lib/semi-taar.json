@@ -1,0 +1,35 @@
+{
+  "name": "Semi Taar",
+  "slug": "semi-taar-sky-blue",
+  "description": "Sky Blue saree with a gold-toned border, patterned drape and tasselled pallu.",
+  "price": 2600,
+  "mrp": 2600,
+  "stock": 0,
+  "sizes": [
+    "Free size"
+  ],
+  "colours": [
+    {
+      "name": "Sky Blue",
+      "hex": "#87CEEB"
+    }
+  ],
+  "images": [
+    {
+      "url": "/images/products/semi-taar-sky-blue/3.webp"
+    },
+    {
+      "url": "/images/products/semi-taar-sky-blue/2.webp"
+    },
+    {
+      "url": "/images/products/semi-taar-sky-blue/1.webp"
+    },
+    {
+      "url": "/images/products/semi-taar-sky-blue/4.webp"
+    }
+  ],
+  "isNewArrival": true,
+  "isBestSeller": false,
+  "ratingAvg": 0,
+  "ratingCount": 0
+}

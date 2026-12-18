@@ -1,0 +1,35 @@
+{
+  "name": "Grey Handloom Saree",
+  "slug": "grey-handloom-saree",
+  "description": "Charcoal Grey handloom saree with small woven motifs and a contrasting red patterned border.",
+  "price": 1900,
+  "mrp": 1900,
+  "stock": 0,
+  "sizes": [
+    "Free size"
+  ],
+  "colours": [
+    {
+      "name": "Charcoal Grey",
+      "hex": "#484448"
+    }
+  ],
+  "images": [
+    {
+      "url": "/images/products/grey-handloom-saree/3.webp"
+    },
+    {
+      "url": "/images/products/grey-handloom-saree/1.webp"
+    },
+    {
+      "url": "/images/products/grey-handloom-saree/2.webp"
+    },
+    {
+      "url": "/images/products/grey-handloom-saree/4.webp"
+    }
+  ],
+  "isNewArrival": true,
+  "isBestSeller": false,
+  "ratingAvg": 0,
+  "ratingCount": 0
+}
