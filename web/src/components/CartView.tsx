@@ -52,7 +52,6 @@ export function CartView() {
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('Chennai');
   const [pincode, setPincode] = useState('600001');
-  const [paymentMethod, setPaymentMethod] = useState<'online' | 'cod'>('online');
   const [error, setError] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -141,44 +140,7 @@ export function CartView() {
     let generatedOrderNo = '', eta = '';
     let savedTotal = grandTotal;
 
-    // 1. CASH ON DELIVERY (COD)
-    if (paymentMethod === 'cod') {
-      try {
-        const saved = await fetch(`${API_BASE}/api/v1/orders`, {
-          method: 'POST',
-          headers: checkoutHeaders(),
-          body: JSON.stringify({
-            items: items.map((i) => ({ productId: i.productId, qty: i.qty, size: i.size, colour: i.colour })),
-            address: { name, phone, line: address, city, state: 'Tamil Nadu', pin: pincode },
-            paymentMethod: 'cod',
-            isGiftWrapped,
-            giftMessage: isGiftWrapped ? giftMessage : ''
-          }),
-        });
-        if (!saved.ok) throw Error();
-        const {order} = await saved.json();
-        generatedOrderNo = order.orderNo; eta=order.estimatedDelivery;
-        savedTotal = order.total;
-      } catch {
-        setIsProcessing(false);
-        setError('Could not save the order. Check the address and stock, then retry.');
-        return;
-      }
-
-      clear();
-      setIsProcessing(false);
-      setShowCheckout(false);
-      setOrderPlaced({
-        id: generatedOrderNo, eta,
-        total: savedTotal,
-        address: fullAddress,
-        paymentMethod: 'Cash on Delivery (COD)',
-        paymentStatus: 'COD_PENDING',
-      });
-      return;
-    }
-
-    // 2. ONLINE PAYMENT (RAZORPAY STANDARD CHECKOUT)
+    // ONLINE PAYMENT (RAZORPAY STANDARD CHECKOUT)
     const scriptLoaded = await loadRazorpayScript();
     if (!scriptLoaded && typeof window !== 'undefined' && !(window as any).Razorpay) {
       setIsProcessing(false);
@@ -228,6 +190,7 @@ export function CartView() {
       setError('Unable to start payment. Your bag is saved.');
       return;
     }
+
     if (!razorpayOrderId || !keyId) {
       setIsProcessing(false);
       setError('Online payment unavailable. Your bag is saved.');
@@ -276,7 +239,7 @@ export function CartView() {
           id: generatedOrderNo, eta,
           total: savedTotal,
           address: fullAddress,
-          paymentMethod: `Razorpay Payment (${response.razorpay_payment_id || 'ID Verified'})`,
+          paymentMethod: `Razorpay Online (${response.razorpay_payment_id || 'ID Verified'})`,
           paymentStatus: 'PAID (Verified)',
         });
       },
@@ -424,23 +387,10 @@ export function CartView() {
               </div>
 
               <div className="pt-2">
-                <label className="block font-medium mb-2">Select Payment Method</label>
-                <div className="space-y-2">
-                  <label className="flex items-start gap-3 rounded border border-plum/30 bg-ivory/30 p-3 cursor-pointer">
-                    <input type="radio" name="payment" checked={paymentMethod === 'online'} onChange={() => setPaymentMethod('online')} className="mt-0.5" />
-                    <div>
-                      <span className="block font-semibold text-plum">Razorpay Payment Gateway</span>
-                      <span className="block text-xs text-muted">UPI (GPay/PhonePe), Credit/Debit Cards, Net Banking, Wallets</span>
-                    </div>
-                  </label>
-
-                  <label className="flex items-start gap-3 rounded border border-line p-3 cursor-pointer">
-                    <input type="radio" name="payment" checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')} className="mt-0.5" />
-                    <div>
-                      <span className="block font-semibold text-charcoal">Cash on Delivery (COD)</span>
-                      <span className="block text-xs text-muted">Pay in cash when order is delivered</span>
-                    </div>
-                  </label>
+                <label className="block font-medium mb-2">Payment Method</label>
+                <div className="rounded border border-plum/30 bg-ivory/30 p-3">
+                  <span className="block font-semibold text-plum">Razorpay Online Payment</span>
+                  <span className="block text-xs text-muted mt-0.5">UPI (GPay/PhonePe), Credit/Debit Cards, Net Banking, Wallets</span>
                 </div>
               </div>
 
@@ -453,9 +403,9 @@ export function CartView() {
                 <button
                   type="submit"
                   disabled={isProcessing}
-                  className="w-full bg-gold py-3 text.sm font-bold tracking-wider text-charcoal hover:bg-[#e6bb82] disabled:opacity-50"
+                  className="w-full bg-gold py-3 text-sm font-bold tracking-wider text-charcoal hover:bg-[#e6bb82] disabled:opacity-50"
                 >
-                  {isProcessing ? 'PROCESSING ORDER...' : paymentMethod === 'online' ? 'PROCEED TO PAY (RAZORPAY)' : 'PLACE COD ORDER'}
+                  {isProcessing ? 'PROCESSING ORDER...' : 'PROCEED TO PAY (RAZORPAY)'}
                 </button>
               </div>
             </form>

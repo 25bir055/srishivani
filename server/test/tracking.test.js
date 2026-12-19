@@ -18,9 +18,11 @@ test('grey gallery and COD order through delivery',async t=>{
  const changed=await request(app).patch('/api/v1/products/'+p._id).set('Authorization',auth).send({stock:4});
  assert.equal(changed.body.product.images.length,4);
  assert.equal(changed.body.product.colours[0].name,'Charcoal Grey');
- const r=await request(app).post('/api/v1/orders').set('X-Guest-Key',crypto.randomUUID()).send({items:[{productId:p.id||p._id,qty:1,size:'Free size'}],address:{name:'Demo',phone:'9876543210',line:'12 road',city:'Erode',state:'Tamil Nadu',pin:'638001'},paymentMethod:'cod'});
+ const {Order}=await import('../src/models/User.js').then(async () => import('../src/models/Order.js'));
+ const r=await request(app).post('/api/v1/orders').set('X-Guest-Key',crypto.randomUUID()).send({items:[{productId:p.id||p._id,qty:1,size:'Free size'}],address:{name:'Demo',phone:'9876543210',line:'12 road',city:'Erode',state:'Tamil Nadu',pin:'638001'},paymentMethod:'online'});
  assert.equal(r.status,201);
  const {orderNo,_id,estimatedDelivery}=r.body.order;
+ await Order.findOneAndUpdate({_id}, {'payment.status': 'paid'});
  assert.match(estimatedDelivery,/^\d{4}-\d{2}-\d{2}$/);
  const track=phone=>request(app).post('/api/v1/orders/track').send({orderNo,phone});
  assert.equal((await track('9999999999')).status,404);

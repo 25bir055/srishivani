@@ -36,7 +36,7 @@ const createSchema = z.object({
     line: z.string().trim().min(5).max(200), city: z.string().trim().min(2).max(60),
     state: z.string().trim().min(2).max(60), pin: z.string().regex(/^[1-9]\d{5}$/),
   }),
-  paymentMethod: z.enum(['online', 'cod']),
+  paymentMethod: z.enum(['online']).optional().default('online'),
   coupon: z.string().trim().max(20).optional(),
   isGiftWrapped: z.boolean().optional(),
   giftMessage: z.string().trim().max(200).optional(),
@@ -80,7 +80,7 @@ router.post('/', checkoutAuth, validate(createSchema), asyncHandler(async (req, 
       estimatedDelivery:estimate(Date.now()), history:[{status:"Processing",at:new Date().toISOString()}],
       items: lines, address, subtotal, discount, shipping, isGiftWrapped: !!isGiftWrapped, giftWrapFee, giftMessage: giftMessage || '',
       total, coupon: code,
-      payment: { method: paymentMethod, status: paymentMethod === 'cod' ? 'cod' : 'pending' },
+      payment: { method: 'online', status: 'pending' },
     });
 
     // Send notifications asynchronously

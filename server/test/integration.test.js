@@ -75,7 +75,7 @@ describe('PostgreSQL integration', () => {
   });
 
   test('orders: server-side pricing, shipping rule, coupon, stock, bad input', async () => {
-    const place = (tok, body) => request(app).post('/api/v1/orders').set(H(tok)).send({ address: addr, paymentMethod: 'cod', ...body });
+    const place = (tok, body) => request(app).post('/api/v1/orders').set(H(tok)).send({ address: addr, paymentMethod: 'online', ...body });
     // client-sent price is ignored (and unknown fields are stripped)
     let r = await place(custTok, { items: [{ productId: prodA._id, qty: 2, size: 'M', price: 1 }] });
     assert.equal(r.status, 201); order1 = r.body.order;
@@ -96,7 +96,7 @@ describe('PostgreSQL integration', () => {
 
   test('stock is safe under concurrent orders (3 in stock, 5 buyers at once)', async () => {
     const results = await Promise.all(Array.from({ length: 5 }, () =>
-      request(app).post('/api/v1/orders').set(H(custTok)).send({ address: addr, paymentMethod: 'cod', items: [{ productId: prodB._id, qty: 1 }] })));
+      request(app).post('/api/v1/orders').set(H(custTok)).send({ address: addr, paymentMethod: 'online', items: [{ productId: prodB._id, qty: 1 }] })));
     const codes = results.map((r) => r.status).sort();
     assert.deepEqual(codes, [201, 201, 201, 409, 409]);
     assert.equal((await M.Product.findById(prodB._id)).stock, 0);

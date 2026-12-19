@@ -19,9 +19,9 @@ const FAQS = [
     replyTa: 'இந்தியாவில் 5 முதல் 7 நாட்களில் டெலிவரி செய்யப்படும். ₹1,999க்கு மேலான ஆர்டர்களுக்கு இலவச டெலிவரி!'
   },
   {
-    keywords: ['cod', 'cash', 'payment', 'பணம்', 'பேமெண்ட்', 'பயணம்'],
-    replyEn: 'Yes! We support Cash on Delivery (COD) as well as online payments via Razorpay (UPI, Credit/Debit cards, Net Banking).',
-    replyTa: 'ஆம்! நாங்கள் கேஷ் ஆன் டெலிவரி (COD) மற்றும் ஆன்லைன் பேமெண்ட் (Razorpay, UPI) ஆதரவு வழங்குகிறோம்.'
+    keywords: ['payment', 'online', 'card', 'upi', ' razorpay', 'பணம்', 'பேமெண்ட்'],
+    replyEn: 'We accept secure online payments via Razorpay (UPI, GPay, PhonePe, Credit/Debit cards, Net Banking).',
+    replyTa: 'நாங்கள் Razorpay மூலம் ஆன்லைன் பேமெண்ட் (UPI, GPay, PhonePe, Credit/Debit Cards, Net Banking) ஏற்றுக்கொள்கிறோம்.'
   },
   {
     keywords: ['care', 'wash', 'silk', 'பராமரிப்பு', 'பட்டு', 'துவைக்க'],
@@ -146,10 +146,10 @@ export default function Chatbot() {
               🚚 {lang === 'ta' ? 'டெலிவரி' : 'Delivery'}
             </button>
             <button
-              onClick={() => handleSend(lang === 'ta' ? 'Cash on Delivery' : 'COD Payment')}
+              onClick={() => handleSend(lang === 'ta' ? 'ஆன்லைன் பேமெண்ட்' : 'Online Payment')}
               className="bg-white hover:bg-rose-50 text-rose-900 border border-rose-200 px-2 py-1 rounded-full"
             >
-              💵 {lang === 'ta' ? 'COD சலுகை' : 'COD'}
+              💳 {lang === 'ta' ? 'ஆன்லைன் பேமெண்ட்' : 'Payment Options'}
             </button>
           </div>
 

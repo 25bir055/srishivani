@@ -50,7 +50,7 @@ export default function Track(){
     {error&&<p role="alert" className="text-red-800">{error}</p>}
     {result&&<section aria-live="polite" className="border border-line bg-white shadow-sm rounded-lg overflow-hidden">
       <div className="bg-plum p-6 text-white">
-        <p className="text-sm">{result.orderNo} · {result.payment==='cod'?'Cash on delivery':'Payment '+result.payment}</p>
+        <p className="text-sm">{result.orderNo} · Payment Status: {result.payment}</p>
         <h2 className="my-2 font-display text-3xl">{label(result.status)}</h2>
         {closed?<p>{date(result.history[result.history.length-1].at)}</p>:<p>Estimated delivery · {date(result.estimatedDelivery)} {result.estimatedDelivery<new Date(Date.now()+19800000).toISOString().slice(0,10)&&' · Awaiting a revised date'}</p>}
       </div>
