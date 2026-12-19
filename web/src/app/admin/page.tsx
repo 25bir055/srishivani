@@ -13,7 +13,22 @@ type ProductItem = {
   category: string;
 };
 
-type OrderItem={_id:string,orderNo:string,status:string,createdAt:string,estimatedDelivery?:string,total:number,address:{name:string,phone:string,line:string,city:string,state:string,pin:string},payment:{status:string},items:{name:string,qty:number,size?:string,colour?:string}[]};
+type OrderItem={
+  _id:string;
+  orderNo:string;
+  status:string;
+  createdAt:string;
+  estimatedDelivery?:string;
+  carrier?:string;
+  trackingNo?:string;
+  isGiftWrapped?:boolean;
+  giftMessage?:string;
+  total:number;
+  address:{name:string,phone:string,line:string,city:string,state:string,pin:string};
+  payment:{status:string};
+  items:{name:string,qty:number,size?:string,colour?:string}[];
+};
+
 const stages=['Processing','Packed','Shipped','Out for delivery','Delivered'];
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
@@ -25,12 +40,12 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'products' | 'orders'>('overview');
 
-  // Dashboard Data
   const [products,setProducts]=useState<ProductItem[]>([]);
   const [orders,setOrders]=useState<OrderItem[]>([]);
   const [notice,setNotice]=useState('');
   const [saving,setSaving]=useState(false);
   const [stats,setStats]=useState({totalOrders:0,totalSales:0});
+
   async function api(path:string,method='GET',body?:object){
     const response=await fetch(API_BASE+'/api/v1/'+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
     if(response.status===401||response.status===403){handleLogout();throw Error('Please sign in as admin.')}
@@ -39,6 +54,7 @@ export default function AdminPage() {
     if(!response.ok) throw Error(data.error || 'Unable to save');
     return data;
   }
+
   async function refresh(){
     try{
       const [o,p,stat]=await Promise.all([api('orders'),api('products?limit=48'),api('admin/stats')]);
@@ -46,20 +62,29 @@ export default function AdminPage() {
       setProducts(p.items.map((x:ProductItem & {category:{name:string}})=>({...x,category:x.category?.name||''})));
     }catch(e){setError((e as Error).message)}
   }
+
   useEffect(()=>{if(token)void refresh()},[token,activeTab]);
+
   async function saveOrder(e:React.FormEvent<HTMLFormElement>,o:OrderItem){
     e.preventDefault();
     const fields=new FormData(e.currentTarget);
     const status=fields.get('status');
+    const carrier=fields.get('carrier');
+    const trackingNo=fields.get('trackingNo');
+
     if(status==='Cancelled'&&!confirm('Cancel '+o.orderNo+' and return stock?'))return;
     setSaving(true);setNotice('');setError('');
     try{
-      await api('orders/'+o._id+'/status','PATCH',{status,estimatedDelivery:fields.get('eta')||undefined});
+      await api('orders/'+o._id+'/status','PATCH',{
+        status,
+        estimatedDelivery:fields.get('eta')||undefined,
+        carrier: carrier ? String(carrier) : undefined,
+        trackingNo: trackingNo ? String(trackingNo) : undefined,
+      });
       setNotice('Updated '+o.orderNo);await refresh();
     }catch(e){setError((e as Error).message)}finally{setSaving(false)}
   }
 
-  // New product form
   const [newProdName, setNewProdName] = useState('');
   const [newProdPrice, setNewProdPrice] = useState('');
   const [newProdCategory, setNewProdCategory] = useState('Sarees');
@@ -107,17 +132,18 @@ export default function AdminPage() {
       setShowAddModal(false);setNewProdName('');setNewProdPrice('');await refresh();
     } catch(e){alert((e as Error).message)}
   }
+
   async function handleDeleteProduct(id:string){
     if(!confirm('Remove this product from the shop?'))return;
     try{await api('products/'+id,'DELETE');await refresh()}catch(e){setError((e as Error).message)}
   }
+
   async function stock(p:ProductItem){
     const value=prompt('Available quantity for '+p.name,String(p.stock));
     if(value===null||!/^\d+$/.test(value))return;
     try{await api('products/'+p._id,'PATCH',{stock:Number(value)});await refresh()}catch(e){setError((e as Error).message)}
   }
 
-  // If NOT logged in, show Login Screen
   if (!token) {
     return (
       <div className="flex min-h-[75vh] items-center justify-center px-4 py-12">
@@ -164,13 +190,11 @@ export default function AdminPage() {
               {loading ? 'LOGGING IN...' : 'LOG IN TO ADMIN PANEL'}
             </button>
           </form>
-
         </div>
       </div>
     );
   }
 
-  // Admin Dashboard View
   return (
     <div className="mx-auto max-w-[1320px] px-4 py-8 md:px-6">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
@@ -191,7 +215,6 @@ export default function AdminPage() {
         </div>
       </div>
 
-      {/* Tabs */}
       <div className="mb-6 flex gap-2 border-b border-line">
         <button
           onClick={() => setActiveTab('overview')}
@@ -219,9 +242,9 @@ export default function AdminPage() {
         </button>
       </div>
 
-      {/* Tab 1: Overview */}
       {error&&<p role="alert" className="my-4 text-red-800">{error}</p>}
       {notice&&<p role="status" className="my-4 text-green-800">{notice}</p>}
+
       {activeTab === 'overview' && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
@@ -277,7 +300,6 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* Tab 2: Products */}
       {activeTab === 'products' && (
         <div className="space-y-4">
           <div className="flex justify-between items-center">
@@ -336,23 +358,31 @@ export default function AdminPage() {
         {orders.map(o=>{
           const next=stages[stages.indexOf(o.status)+1];
           const closed=['Cancelled','Delivered'].includes(o.status);
-          return <article key={o._id+o.status+o.estimatedDelivery} className="border border-line bg-white p-5">
-            <h2 className="text-lg font-bold text-plum">{o.orderNo} · {o.status}</h2>
-            <p>{new Date(o.createdAt).toLocaleDateString('en-IN')} · ₹{o.total} · Payment {o.payment.status}</p>
-            <p className="my-2">{o.items.map(i=>[i.name,i.colour,i.size,'× '+i.qty].filter(Boolean).join(' ')).join(', ')}</p>
-            <p className="text-sm">{Object.values({name:o.address.name,phone:o.address.phone,line:o.address.line,city:o.address.city,state:o.address.state,pin:o.address.pin}).join(', ')}</p>
-            {!closed&&<form onSubmit={e=>saveOrder(e,o)} className="mt-5 flex flex-wrap items-end gap-4">
-              <label>Status<select name="status" defaultValue={o.status} className="block border border-line p-2">
+          return <article key={o._id+o.status+o.estimatedDelivery} className="border border-line bg-white p-5 rounded shadow-sm space-y-2">
+            <div className="flex justify-between items-start">
+              <h2 className="text-lg font-bold text-plum">{o.orderNo} · {o.status}</h2>
+              {o.isGiftWrapped && <span className="bg-amber-100 text-amber-800 text-xs px-2 py-1 rounded font-semibold">🎁 Gift Wrapped</span>}
+            </div>
+            <p className="text-sm">{new Date(o.createdAt).toLocaleDateString('en-IN')} · ₹{o.total} · Payment {o.payment.status}</p>
+            {o.giftMessage && <p className="text-xs bg-amber-50 p-2 rounded text-amber-900 border border-amber-200">Message: "{o.giftMessage}"</p>}
+            <p className="my-2 text-sm">{o.items.map(i=>[i.name,i.colour,i.size,'× '+i.qty].filter(Boolean).join(' ')).join(', ')}</p>
+            <p className="text-sm text-stone-600">{Object.values({name:o.address.name,phone:o.address.phone,line:o.address.line,city:o.address.city,state:o.address.state,pin:o.address.pin}).join(', ')}</p>
+
+            {!closed&&<form onSubmit={e=>saveOrder(e,o)} className="mt-4 pt-3 border-t border-line flex flex-wrap items-end gap-3 text-sm">
+              <label>Status<select name="status" defaultValue={o.status} className="block border border-line p-2 mt-1">
                 <option>{o.status}</option>{next&&<option>{next}</option>}<option>Cancelled</option>
               </select></label>
-              <label>Estimated delivery<input className="block border border-line p-2" type="date" name="eta" defaultValue={o.estimatedDelivery}/></label>
-              <button disabled={saving} className="bg-plum px-5 py-2 text-white">Save update</button>
+
+              <label>Courier Carrier<input className="block border border-line p-2 mt-1 text-sm" placeholder="Delhivery" name="carrier" defaultValue={o.carrier || 'Delhivery'}/></label>
+              <label>AWB Tracking No<input className="block border border-line p-2 mt-1 text-sm" placeholder="AWB123456" name="trackingNo" defaultValue={o.trackingNo || ''}/></label>
+              <label>Estimated delivery<input className="block border border-line p-2 mt-1 text-sm" type="date" name="eta" defaultValue={o.estimatedDelivery}/></label>
+
+              <button disabled={saving} className="bg-plum px-5 py-2 text-white font-medium hover:bg-plum/90">Save Update</button>
             </form>}
           </article>
         })}
       </section>}
 
-      {/* Add Product Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-charcoal/60 p-4">
           <div className="w-full max-w-md border border-line bg-white p-6 shadow-xl">

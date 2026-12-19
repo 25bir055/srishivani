@@ -37,3 +37,6 @@ yarn-error.log*
 
 # Artifacts
 .artifacts/
+skills-lock.json
+.agents/
+.aider-desk/

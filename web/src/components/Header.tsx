@@ -11,7 +11,7 @@ export async function Header() {
   const links = [
     { href: '/', label: t.nav.home }, { href: '/shop?category=sarees', label: t.nav.sarees }, { href: '/shop?category=sudithar', label: t.nav.sudithar },
     { href: '/shop?category=kids-wear', label: t.nav.kids }, { href: '/shop?flag=new', label: t.nav.newArrivals }, { href: '/shop?flag=best', label: t.nav.bestSellers },
-    { href: '/shop?sort=discount', label: t.nav.offers }, {href:'/track',label:'Track order'},
+    { href: '/shop?sort=discount', label: t.nav.offers }, { href: '/custom-saree', label: 'Custom Saree' }, {href:'/track',label:'Track order'},
   ];
   return (
     <>

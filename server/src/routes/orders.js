@@ -18,10 +18,13 @@ import { HttpError, asyncHandler, validate } from '../utils/http.js';
 import { checkoutAuth, requireAdmin, requireAuth } from '../middleware/auth.js';
 import { findValidCoupon } from './coupons.js';
 import { restoreStock } from '../utils/stock.js';
+import { sendWhatsAppNotification } from '../utils/whatsapp.js';
+import { sendEmailReceipt, sendOrderStatusEmail } from '../utils/email.js';
+import { getCarrierTrackingUrl } from '../utils/shipping.js';
 
 const router = Router();
 const oid = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid id');
-const FREE_SHIPPING_FROM = 1999, SHIPPING_FEE = 99;
+const FREE_SHIPPING_FROM = 1999, SHIPPING_FEE = 99, GIFT_WRAP_FEE = 50;
 
 const createSchema = z.object({
   items: z.array(z.object({
@@ -35,16 +38,17 @@ const createSchema = z.object({
   }),
   paymentMethod: z.enum(['online', 'cod']),
   coupon: z.string().trim().max(20).optional(),
+  isGiftWrapped: z.boolean().optional(),
+  giftMessage: z.string().trim().max(200).optional(),
 });
 
 
 router.post('/', checkoutAuth, validate(createSchema), asyncHandler(async (req, res) => {
-  const { items, address, paymentMethod, coupon } = req.body;
+  const { items, address, paymentMethod, coupon, isGiftWrapped, giftMessage } = req.body;
   const ids = [...new Set(items.map((i) => i.productId))];
   const products = await Product.find({ _id: { $in: ids }, active: true });
   const byId = new Map(products.map((p) => [p.id, p]));
 
-  // Prices, names and availability always come from the database, never from the client.
   const lines = items.map((i) => {
     const p = byId.get(i.productId);
     if (!p) throw new HttpError(400, 'A product in your bag is no longer available');
@@ -58,8 +62,9 @@ router.post('/', checkoutAuth, validate(createSchema), asyncHandler(async (req, 
     discount = Math.round((subtotal * c.pct) / 100); code = c.code;
   }
   const shipping = subtotal - discount >= FREE_SHIPPING_FROM ? 0 : SHIPPING_FEE;
+  const giftWrapFee = isGiftWrapped ? GIFT_WRAP_FEE : 0;
+  const total = subtotal - discount + shipping + giftWrapFee;
 
-  // Reserve stock atomically per line; undo everything reserved so far if any line fails.
   const reserved = [];
   for (const l of lines) {
     const r = await Product.updateOne({ _id: l.product, stock: { $gte: l.qty } }, { $inc: { stock: -l.qty } });
@@ -73,10 +78,30 @@ router.post('/', checkoutAuth, validate(createSchema), asyncHandler(async (req, 
     const order = await Order.create({
       user: req.user._id, orderNo: `SS${Date.now().toString().slice(-8)}${crypto.randomInt(10, 99)}`,
       estimatedDelivery:estimate(Date.now()), history:[{status:"Processing",at:new Date().toISOString()}],
-      items: lines, address, subtotal, discount, shipping, total: subtotal - discount + shipping, coupon: code,
+      items: lines, address, subtotal, discount, shipping, isGiftWrapped: !!isGiftWrapped, giftWrapFee, giftMessage: giftMessage || '',
+      total, coupon: code,
       payment: { method: paymentMethod, status: paymentMethod === 'cod' ? 'cod' : 'pending' },
     });
-    // For 'online' orders the client now calls POST /payments/razorpay/order with this order's id.
+
+    // Send notifications asynchronously
+    sendWhatsAppNotification({
+      phone: address.phone,
+      orderNo: order.orderNo,
+      status: 'Order Placed (Processing)'
+    }).catch(() => {});
+
+    if (req.user?.email) {
+      sendEmailReceipt({
+        email: req.user.email,
+        orderNo: order.orderNo,
+        items: lines,
+        total: order.total,
+        shippingAddress: address,
+        isGiftWrapped: !!isGiftWrapped,
+        giftMessage: giftMessage || ''
+      }).catch(() => {});
+    }
+
     res.status(201).json({ order });
   } catch (e) {
     await restoreStock(reserved);
@@ -92,9 +117,18 @@ router.post('/track', rateLimit({windowMs:60000,limit:20}), validate(z.object({
   if(!o) throw new HttpError(404,'Check your order number and phone number.');
   const history=o.history || [{status:'Processing',at:o.createdAt}];
   if(history.at(-1)?.status!==o.status) history.push({status:o.status,at:o.updatedAt});
-  res.set('Cache-Control','no-store').json({orderNo:o.orderNo,status:o.status,history,
+  const trackingUrl = getCarrierTrackingUrl(o.carrier, o.trackingNo);
+
+  res.set('Cache-Control','no-store').json({
+    orderNo:o.orderNo,status:o.status,history,
     payment:o.payment.status,estimatedDelivery:o.estimatedDelivery || estimate(Date.parse(o.createdAt)),
-    items:o.items.map(({name,qty})=>({name,qty}))});
+    carrier: o.carrier || 'Delhivery',
+    trackingNo: o.trackingNo || null,
+    trackingUrl,
+    isGiftWrapped: !!o.isGiftWrapped,
+    giftMessage: o.giftMessage || '',
+    items:o.items.map(({name,qty})=>({name,qty}))
+  });
 }));
 
 router.get('/mine', requireAuth, asyncHandler(async (req, res) =>
@@ -108,15 +142,19 @@ router.get('/', requireAdmin, asyncHandler(async (req, res) => {
 router.get('/:id', requireAuth, asyncHandler(async (req, res) => {
   oid.parse(req.params.id);
   const o = await Order.findById(req.params.id);
-  // Same 404 for "not yours" and "does not exist".
   if (!o || (o.user.toString() !== req.user.id && req.user.role !== 'admin')) throw new HttpError(404, 'Order not found');
   res.json({ order: o });
 }));
 
-router.patch('/:id/status', requireAdmin, validate(z.object({ status: z.enum(ORDER_STATUSES), estimatedDelivery:z.iso.date().optional() })), asyncHandler(async (req, res) => {
+router.patch('/:id/status', requireAdmin, validate(z.object({
+  status: z.enum(ORDER_STATUSES),
+  estimatedDelivery: z.iso.date().optional(),
+  carrier: z.string().trim().max(50).optional(),
+  trackingNo: z.string().trim().max(50).optional(),
+})), asyncHandler(async (req, res) => {
   const o = await Order.findById(req.params.id);
   if (!o) throw new HttpError(404, 'Order not found');
-  const {status,estimatedDelivery}=req.body;
+  const {status, estimatedDelivery, carrier, trackingNo}=req.body;
   if(['Delivered','Cancelled'].includes(o.status)) throw new HttpError(409,'Order already closed');
   if(status!==o.status && status!=='Cancelled' && ORDER_STATUSES.indexOf(status)!==ORDER_STATUSES.indexOf(o.status)+1)
     throw new HttpError(409,'Choose the next delivery step');
@@ -124,12 +162,27 @@ router.patch('/:id/status', requireAdmin, validate(z.object({ status: z.enum(ORD
     throw new HttpError(409,'Payment has not been verified');
   if(estimatedDelivery && estimatedDelivery<indiaDay() && estimatedDelivery!==o.estimatedDelivery)
     throw new HttpError(400,'Choose today or a later date');
+
   o.estimatedDelivery=estimatedDelivery || o.estimatedDelivery || estimate(Date.parse(o.createdAt));
+  if (carrier) o.carrier = carrier;
+  if (trackingNo) o.trackingNo = trackingNo;
+
   o.history ||= [{status:'Processing',at:o.createdAt}];
   if(status!==o.status) o.history.push({status,at:new Date().toISOString()});
   o.status=status;
   await o.save();
   if(status==='Cancelled') await restoreStock(o.items);
+
+  // Send WhatsApp & Email updates
+  if (o.address?.phone) {
+    sendWhatsAppNotification({
+      phone: o.address.phone,
+      orderNo: o.orderNo,
+      status: o.status
+    }).catch(() => {});
+  }
+
   res.json({order:o});
 }));
+
 export default router;

@@ -17,6 +17,7 @@ import coupons from './routes/coupons.js';
 import reviews from './routes/reviews.js';
 import admin from './routes/admin.js';
 import payments from './routes/payments.js';
+import { router as customRequests } from './routes/customRequests.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -49,6 +50,7 @@ api.use('/coupons', coupons);
 api.use('/reviews', reviews);
 api.use('/admin', admin);
 api.use('/payments', payments);
+api.use('/custom-requests', customRequests);
 app.use('/api/v1', api);
 
 app.use(notFound);

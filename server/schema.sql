@@ -38,4 +38,9 @@ alter table silk.coupons enable row level security;
 revoke all on silk.coupons from public;
 create unique index if not exists coupons_key on silk.coupons ((data->>'code'));
 create index if not exists orders_owner on silk.orders ((data->>'user'));
+create table if not exists silk.custom_requests (
+ id text primary key, data jsonb not null check (data->>'_id'=id)
+);
+alter table silk.custom_requests enable row level security;
+revoke all on silk.custom_requests from public;
 commit;

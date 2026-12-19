@@ -4,7 +4,19 @@ import { useState, useEffect } from 'react';
 const steps=['Processing','Packed','Shipped','Out for delivery','Delivered'];
 const label=(s:string)=>s==='Processing'?'Order placed':s;
 const date=(s:string)=>new Date(s).toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'});
-type Tracking={orderNo:string,status:string,estimatedDelivery:string,payment:string,items:{name:string,qty:number}[],history:{status:string,at:string}[]};
+type Tracking={
+  orderNo:string;
+  status:string;
+  estimatedDelivery:string;
+  payment:string;
+  carrier?:string;
+  trackingNo?:string;
+  trackingUrl?:string;
+  isGiftWrapped?:boolean;
+  giftMessage?:string;
+  items:{name:string,qty:number}[];
+  history:{status:string,at:string}[];
+};
 
 export default function Track(){
   const [id,setId]=useState('');
@@ -25,6 +37,8 @@ export default function Track(){
     finally{setBusy(false)}
   }
   const closed=result?.status==='Cancelled'||result?.status==='Delivered';
+  const whatsappShareUrl = result ? `https://wa.me/?text=${encodeURIComponent(`Tracking my Shivani Silks Order #${result.orderNo}: Current Status is ${result.status}. http://localhost:3000/track?order=${result.orderNo}`)}` : '';
+
   return <main className="mx-auto max-w-3xl px-5 py-12 text-charcoal">
     <h1 className="font-display text-4xl text-plum">Track your order</h1>
     <p className="mt-2 text-sm text-muted">Use the number on your confirmation and the mobile number entered at checkout.</p>
@@ -34,21 +48,49 @@ export default function Track(){
       <button disabled={busy} className="bg-plum px-6 py-3 text-white">{busy?'Checking…':result?'Refresh':'Track order'}</button>
     </form>
     {error&&<p role="alert" className="text-red-800">{error}</p>}
-    {result&&<section aria-live="polite" className="border border-line bg-white">
+    {result&&<section aria-live="polite" className="border border-line bg-white shadow-sm rounded-lg overflow-hidden">
       <div className="bg-plum p-6 text-white">
         <p className="text-sm">{result.orderNo} · {result.payment==='cod'?'Cash on delivery':'Payment '+result.payment}</p>
         <h2 className="my-2 font-display text-3xl">{label(result.status)}</h2>
         {closed?<p>{date(result.history[result.history.length-1].at)}</p>:<p>Estimated delivery · {date(result.estimatedDelivery)} {result.estimatedDelivery<new Date(Date.now()+19800000).toISOString().slice(0,10)&&' · Awaiting a revised date'}</p>}
       </div>
-      <div className="p-6">{result.items.map((i,n)=><p key={n}>{i.name} × {i.qty}</p>)}
-      <ol className="mt-6 border-t border-line pt-5">{(result.status==='Cancelled'?result.history.map(h=>h.status):steps).map(s=>{
-        const event=result.history.find(h=>h.status===s);
-        const done=!!event||steps.indexOf(s)<steps.indexOf(result.status);
-        return <li key={s} aria-current={s===result.status?'step':undefined} className="flex items-center gap-3 py-3">
-          <span className={'grid h-7 w-7 place-items-center rounded-full '+(done?'bg-plum text-white':'border border-line')}>{done?'✓':''}</span>
-          <span className={s===result.status?'font-bold text-plum':'text-muted'}>{label(s)}</span>
-          {event&&<time className="ml-auto text-sm" dateTime={event.at}>{date(event.at)}</time>}</li>
-      })}</ol></div>
+      <div className="p-6">
+        {result.trackingNo && (
+          <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-md text-sm">
+            <p className="font-semibold text-amber-900">Courier Shipping Details:</p>
+            <p className="mt-1">Carrier: <strong>{result.carrier || 'Delhivery'}</strong> | AWB No: <strong>{result.trackingNo}</strong></p>
+            {result.trackingUrl && (
+              <a href={result.trackingUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block font-semibold text-plum underline">
+                Track on Carrier Website ↗
+              </a>
+            )}
+          </div>
+        )}
+
+        {result.isGiftWrapped && (
+          <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-md text-xs text-amber-800">
+            <strong>🎁 Gift Wrapped Order</strong>
+            {result.giftMessage && <p className="mt-1 italic">"{result.giftMessage}"</p>}
+          </div>
+        )}
+
+        {result.items.map((i,n)=><p key={n}>{i.name} × {i.qty}</p>)}
+
+        <div className="mt-4 pt-4 border-t border-line flex justify-between items-center">
+          <a href={whatsappShareUrl} target="_blank" rel="noopener noreferrer" className="text-xs bg-emerald-700 text-white px-3 py-2 rounded flex items-center space-x-1 hover:bg-emerald-800">
+            <span>Share status on WhatsApp</span>
+          </a>
+        </div>
+
+        <ol className="mt-6 border-t border-line pt-5">{(result.status==='Cancelled'?result.history.map(h=>h.status):steps).map(s=>{
+          const event=result.history.find(h=>h.status===s);
+          const done=!!event||steps.indexOf(s)<steps.indexOf(result.status);
+          return <li key={s} aria-current={s===result.status?'step':undefined} className="flex items-center gap-3 py-3">
+            <span className={'grid h-7 w-7 place-items-center rounded-full '+(done?'bg-plum text-white':'border border-line')}>{done?'✓':''}</span>
+            <span className={s===result.status?'font-bold text-plum':'text-muted'}>{label(s)}</span>
+            {event&&<time className="ml-auto text-sm" dateTime={event.at}>{date(event.at)}</time>}</li>
+        })}</ol>
+      </div>
     </section>}
   </main>
 }

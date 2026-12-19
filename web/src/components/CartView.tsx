@@ -35,6 +35,8 @@ export function CartView() {
   const { t } = useI18n();
   const { items, totals, setQty, remove, clear, ready } = useStore();
   const [showCheckout, setShowCheckout] = useState(false);
+  const [isGiftWrapped, setIsGiftWrapped] = useState(false);
+  const [giftMessage, setGiftMessage] = useState('');
   const [orderPlaced, setOrderPlaced] = useState<{
     id: string;
     eta: string;
@@ -55,6 +57,9 @@ export function CartView() {
   const [isProcessing, setIsProcessing] = useState(false);
 
   if (!ready) return <div className="h-64 animate-pulse bg-white/60" aria-busy="true" />;
+
+  const giftWrapFee = isGiftWrapped ? 50 : 0;
+  const grandTotal = totals.total + giftWrapFee;
 
   if (orderPlaced) {
     return (
@@ -89,8 +94,6 @@ export function CartView() {
             <span className="font-medium">{orderPlaced.address}</span>
           </div>
         </div>
-
-
 
         <p className="mb-4">Estimated delivery · {new Date(orderPlaced.eta).toLocaleDateString('en-IN',{dateStyle:'long',timeZone:'Asia/Kolkata'})}</p>
         <Link className="inline-block px-6 py-3 font-semibold text-plum underline" href={'/track?order='+orderPlaced.id}>Track this order</Link>
@@ -136,7 +139,7 @@ export function CartView() {
 
     const fullAddress = `${name}, ${address}, ${city} - ${pincode} (Ph: ${phone})`;
     let generatedOrderNo = '', eta = '';
-    let savedTotal = totals.total;
+    let savedTotal = grandTotal;
 
     // 1. CASH ON DELIVERY (COD)
     if (paymentMethod === 'cod') {
@@ -148,6 +151,8 @@ export function CartView() {
             items: items.map((i) => ({ productId: i.productId, qty: i.qty, size: i.size, colour: i.colour })),
             address: { name, phone, line: address, city, state: 'Tamil Nadu', pin: pincode },
             paymentMethod: 'cod',
+            isGiftWrapped,
+            giftMessage: isGiftWrapped ? giftMessage : ''
           }),
         });
         if (!saved.ok) throw Error();
@@ -184,10 +189,9 @@ export function CartView() {
     let backendOrderId = '';
     let razorpayOrderId = '';
     let keyId = '';
-    let amountInPaise = Math.round(totals.total * 100);
+    let amountInPaise = Math.round(grandTotal * 100);
 
     try {
-      // Step A: Create order in backend database
       const orderRes = await fetch(`${API_BASE}/api/v1/orders`, {
         method: 'POST',
         headers: checkoutHeaders(),
@@ -195,6 +199,8 @@ export function CartView() {
           items: items.map((i) => ({ productId: i.productId, qty: i.qty, size: i.size, colour: i.colour })),
           address: { name, phone, line: address, city, state: 'Tamil Nadu', pin: pincode },
           paymentMethod: 'online',
+          isGiftWrapped,
+          giftMessage: isGiftWrapped ? giftMessage : ''
         }),
       });
 
@@ -204,7 +210,6 @@ export function CartView() {
         generatedOrderNo = orderData.order.orderNo; eta=orderData.order.estimatedDelivery;
         savedTotal = orderData.order.total;
 
-        // Step B: Create Razorpay Order via backend API
         const rpRes = await fetch(`${API_BASE}/api/v1/payments/razorpay/order`, {
           method: 'POST',
           headers: checkoutHeaders(),
@@ -231,7 +236,6 @@ export function CartView() {
 
     setIsProcessing(false);
 
-    // Step C: Launch Real Razorpay Standard Checkout Interface
     const options: any = {
       key: keyId,
       amount: amountInPaise,
@@ -244,10 +248,9 @@ export function CartView() {
         email: 'customer@shivanisilks.com',
       },
       theme: {
-        color: '#54283B', // Plum brand theme
+        color: '#54283B',
       },
       handler: async function (response: any) {
-        // Step D: Server-side Signature Verification
         if (backendOrderId) {
           try {
             const verified = await fetch(`${API_BASE}/api/v1/payments/razorpay/verify`, {
@@ -279,7 +282,7 @@ export function CartView() {
       },
       modal: {
         ondismiss: function () {
-          setError('Payment cancelled by customer. Your cart items remain saved. You can retry payment anytime.');
+          setError('Payment cancelled by customer. Your cart items remain saved.');
         },
       },
     };
@@ -343,9 +346,34 @@ export function CartView() {
         <Row label={`${t.c.subtotal} (${fill(t.cart.items, { n: totals.count })})`} value={formatPrice(totals.subtotal)} />
         {totals.savings > 0 && <Row label={t.c.savings} value={`− ${formatPrice(totals.savings)}`} green />}
         <Row label={t.c.shipping} value={totals.shipping ? formatPrice(totals.shipping) : t.c.free} />
+        {isGiftWrapped && <Row label="🎁 Gift Wrap Fee" value={formatPrice(50)} />}
+
+        {/* Gift Wrapping Section */}
+        <div className="my-3 border-t border-b border-line py-3 space-y-2">
+          <label className="flex items-center space-x-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isGiftWrapped}
+              onChange={e => setIsGiftWrapped(e.target.checked)}
+              className="rounded border-line text-plum focus:ring-plum"
+            />
+            <span className="font-semibold text-sm text-plum">🎁 Add Gift Wrapping (+₹50)</span>
+          </label>
+          {isGiftWrapped && (
+            <textarea
+              rows={2}
+              maxLength={200}
+              value={giftMessage}
+              onChange={e => setGiftMessage(e.target.value)}
+              placeholder="Enter gift message for recipient (optional)..."
+              className="w-full text-xs border border-line p-2 rounded focus:outline-none focus:border-plum"
+            />
+          )}
+        </div>
+
         <div className="mt-2 flex justify-between border-t border-line pt-3 text-lg font-semibold">
           <span>{t.c.total}</span>
-          <span>{formatPrice(totals.total)}</span>
+          <span>{formatPrice(grandTotal)}</span>
         </div>
         <button type="button" onClick={() => setShowCheckout(true)} className="mt-4 min-h-12 w-full bg-plum text-[13px] font-semibold tracking-[.12em] text-white hover:bg-plum/90">
           PROCEED TO CHECKOUT
@@ -419,7 +447,7 @@ export function CartView() {
               <div className="border-t border-line pt-4 mt-4">
                 <div className="flex justify-between text-base font-bold text-plum mb-4">
                   <span>Total Amount Payable:</span>
-                  <span>{formatPrice(totals.total)}</span>
+                  <span>{formatPrice(grandTotal)}</span>
                 </div>
 
                 <button
@@ -427,7 +455,7 @@ export function CartView() {
                   disabled={isProcessing}
                   className="w-full bg-gold py-3 text.sm font-bold tracking-wider text-charcoal hover:bg-[#e6bb82] disabled:opacity-50"
                 >
-                  {isProcessing ? 'PROCESSSING ORDER...' : paymentMethod === 'online' ? 'PROCEED TO PAY (RAZORPAY)' : 'PLACE COD ORDER'}
+                  {isProcessing ? 'PROCESSING ORDER...' : paymentMethod === 'online' ? 'PROCEED TO PAY (RAZORPAY)' : 'PLACE COD ORDER'}
                 </button>
               </div>
             </form>

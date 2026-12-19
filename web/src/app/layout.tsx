@@ -15,6 +15,8 @@ import { Header } from '@/components/Header';
 import { getI18n } from '@/lib/i18n-server';
 import { I18nProvider } from '@/lib/i18n-client';
 import { StoreProvider } from '@/lib/store';
+import WhatsAppButton from '@/components/WhatsAppButton';
+import Chatbot from '@/components/Chatbot';
 
 export const metadata: Metadata = {
   title: { default: 'SHIVANI SILKS | Elegance in Every Thread', template: '%s | SHIVANI SILKS' },
@@ -34,6 +36,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <main id="main" className="pb-16 md:pb-0">{children}</main>
             <Footer />
             <BottomNav />
+            <WhatsAppButton />
+            <Chatbot />
           </StoreProvider>
         </I18nProvider>
       </body>
