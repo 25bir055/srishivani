@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { CustomRequest } from '../models/CustomRequest.js';
 import { sendWhatsAppNotification } from '../utils/whatsapp.js';
+import { sendCustomRequestEmail } from '../utils/email.js';
 
 export const router = Router();
 
@@ -22,13 +23,25 @@ router.post('/', async (req, res, next) => {
       status: 'Pending'
     });
 
-    // Send WhatsApp notification to shop admin / customer confirmation
-    await sendWhatsAppNotification({
+    // 1. Send WhatsApp Notification to Customer
+    sendWhatsAppNotification({
       phone,
       message: `Hello ${name}! We have received your custom saree design request at Shivani Silks. Our team will contact you shortly on ${phone}. Request ID: ${doc.id}`,
       orderNo: doc.id,
       status: 'Custom Request Received'
-    });
+    }).catch(() => {});
+
+    // 2. Send Admin Email Notification (and customer confirmation if email provided)
+    sendCustomRequestEmail({
+      customerName: name,
+      phone,
+      customerEmail: email,
+      sareeType,
+      colorPreference,
+      designNotes,
+      imageUrl,
+      requestId: doc.id
+    }).catch(() => {});
 
     res.status(201).json({ message: 'Custom saree request submitted successfully!', request: doc });
   } catch (err) {
