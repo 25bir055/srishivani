@@ -135,7 +135,23 @@ async function get<T>(path: string, init?: RequestInit & { next?: { revalidate?:
     return { product } as unknown as T;
   }
   if (path.startsWith('/products')) {
-    return { items: FALLBACK_PRODUCTS, total: FALLBACK_PRODUCTS.length, page: 1, pages: 1 } as unknown as T;
+    const url = new URL(`http://localhost${path}`);
+    const cat = url.searchParams.get('category');
+    const flag = url.searchParams.get('flag');
+    const q = url.searchParams.get('q')?.toLowerCase();
+
+    let filtered = [...FALLBACK_PRODUCTS];
+    if (cat) {
+      filtered = filtered.filter(p => {
+        const pCatSlug = typeof p.category === 'object' ? p.category.slug : p.category;
+        return pCatSlug === cat;
+      });
+    }
+    if (flag === 'new') filtered = filtered.filter(p => p.isNewArrival);
+    if (flag === 'best') filtered = filtered.filter(p => p.isBestSeller);
+    if (q) filtered = filtered.filter(p => p.name.toLowerCase().includes(q));
+
+    return { items: filtered, total: filtered.length, page: 1, pages: 1 } as unknown as T;
   }
   if (path.startsWith('/categories')) {
     return { categories: FALLBACK_CATEGORIES } as unknown as T;
