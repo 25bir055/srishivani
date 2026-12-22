@@ -11,3 +11,6 @@ export const LockIcon = () => (<svg {...base} width={34} height={34} strokeWidth
 export const TruckIcon = () => (<svg {...base} width={34} height={34} strokeWidth={1.5}><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z" /><circle cx="7" cy="18" r="1.5" /><circle cx="17" cy="18" r="1.5" /></svg>);
 export const ReturnIcon = () => (<svg {...base} width={34} height={34} strokeWidth={1.5}><path d="M4 12a8 8 0 1 1 3 6.2M4 19v-5h5" /></svg>);
 export const SupportIcon = () => (<svg {...base} width={34} height={34} strokeWidth={1.5}><path d="M4 13v-1a8 8 0 0 1 16 0v1M4 13h3v5H4zM17 13h3v5h-3z" /></svg>);
+export const UserIcon = ({ size = 22 }: { size?: number }) => (
+  <svg {...base} width={size} height={size}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+);
