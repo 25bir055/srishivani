@@ -166,28 +166,38 @@ export function CartView() {
         }),
       });
 
-      if (orderRes.ok) {
-        const orderData = await orderRes.json();
-        backendOrderId = orderData.order._id;
-        generatedOrderNo = orderData.order.orderNo; eta=orderData.order.estimatedDelivery;
-        savedTotal = orderData.order.total;
-
-        const rpRes = await fetch(`${API_BASE}/api/v1/payments/razorpay/order`, {
-          method: 'POST',
-          headers: checkoutHeaders(),
-          body: JSON.stringify({ orderId: backendOrderId }),
-        });
-
-        if (rpRes.ok) {
-          const rpData = await rpRes.json();
-          keyId = rpData.keyId || keyId;
-          razorpayOrderId = rpData.razorpayOrderId;
-          amountInPaise = rpData.amount || amountInPaise;
-        }
+      if (!orderRes.ok) {
+        const errData = await orderRes.json().catch(() => ({}));
+        setIsProcessing(false);
+        setError(errData.error || errData.message || `Order creation failed (${orderRes.status}). Check backend connection.`);
+        return;
       }
-    } catch (err) {
+
+      const orderData = await orderRes.json();
+      backendOrderId = orderData.order._id;
+      generatedOrderNo = orderData.order.orderNo; eta=orderData.order.estimatedDelivery;
+      savedTotal = orderData.order.total;
+
+      const rpRes = await fetch(`${API_BASE}/api/v1/payments/razorpay/order`, {
+        method: 'POST',
+        headers: checkoutHeaders(),
+        body: JSON.stringify({ orderId: backendOrderId }),
+      });
+
+      if (!rpRes.ok) {
+        const rpErr = await rpRes.json().catch(() => ({}));
+        setIsProcessing(false);
+        setError(rpErr.error || rpErr.message || 'Razorpay order creation failed. Please check backend Razorpay keys.');
+        return;
+      }
+
+      const rpData = await rpRes.json();
+      keyId = rpData.keyId || keyId;
+      razorpayOrderId = rpData.razorpayOrderId;
+      amountInPaise = rpData.amount || amountInPaise;
+    } catch (err: any) {
       setIsProcessing(false);
-      setError('Unable to start payment. Your bag is saved.');
+      setError(`Unable to start payment: ${err.message || 'Network error'}. Verify backend API URL (${API_BASE}).`);
       return;
     }
 
